@@ -1,0 +1,23 @@
+# LangGraph orchestration
+langgraph>=1.0.0
+langchain-core
+
+# Gemini API integration
+langchain-google-genai>=4.0.0
+
+# Data processing
+pandas
+numpy
+
+# Agent Evals (trajectory evaluation)
+agentevals
+
+# Traceability
+langsmith
+# langfuse
+
+# Environment variable management
+python-dotenv
+
+# frontend
+streamlit
