@@ -2,6 +2,7 @@
 import uuid
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -27,6 +28,53 @@ if "thread_id" not in st.session_state:
     st.session_state.thread_id = str(uuid.uuid4())
 
 
+def _render_chart(spec: dict, df: pd.DataFrame):
+    """Render a single chart spec using Streamlit. Raises on invalid spec."""
+    col = spec.get("column")
+    if col not in df.columns:
+        st.warning(f"Chart skipped — column '{col}' not found in cleaned data.")
+        return
+
+    chart_type = spec.get("type", "bar")
+    title = spec.get("title", "")
+    if title:
+        st.markdown(f"**{title}**")
+
+    if chart_type == "histogram":
+        bins = spec.get("bins", 30)
+        binned = pd.cut(df[col].dropna(), bins=bins)
+        counts = binned.value_counts().sort_index()
+        counts.index = counts.index.astype(str)
+        st.bar_chart(counts)
+
+    elif chart_type == "bar":
+        value_col = spec.get("value_column")
+        agg = spec.get("aggregation", "count")
+        if value_col and value_col in df.columns:
+            if agg in ("mean", "sum", "median", "count"):
+                grouped = df.groupby(col)[value_col].agg(agg).sort_values(ascending=False)
+                st.bar_chart(grouped)
+            else:
+                st.warning(f"Unknown aggregation '{agg}' — defaulting to count.")
+                st.bar_chart(df[col].value_counts())
+        else:
+            st.bar_chart(df[col].value_counts())
+
+    elif chart_type == "line":
+        st.line_chart(df[col].dropna())
+
+    elif chart_type == "box":
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots()
+        ax.boxplot(df[col].dropna())
+        ax.set_ylabel(col)
+        st.pyplot(fig)
+        plt.close(fig)
+
+    else:
+        st.warning(f"Unknown chart type: '{chart_type}'")
+
+
 def show_results(result, eval_result):
     profile = result.get("profile") or {}
     shape = profile.get("shape", ["?", "?"])
@@ -49,8 +97,15 @@ def show_results(result, eval_result):
     if result.get("quality_reason"):
         st.info(result["quality_reason"], icon="💬")
 
-    insights, data, log, evaluation = st.tabs(
-        ["Key insights", "Cleaned data", "Cleaning log", "Trajectory evaluation"]
+    insights, data, charts, log, evaluation, raw = st.tabs(
+        [
+            "Key insights",
+            "Cleaned data",
+            "Charts",
+            "Cleaning log",
+            "Trajectory evaluation",
+            "Raw result",
+        ]
     )
 
     with insights:
@@ -71,6 +126,22 @@ def show_results(result, eval_result):
                 icon="⬇️",
             )
 
+    with charts:
+        chart_specs = result.get("charts") or []
+        if not chart_specs:
+            st.info("No charts were proposed for this dataset.")
+        else:
+            df = result.get("cleaned_df")
+            if df is None:
+                st.warning("No cleaned DataFrame available to render charts.")
+            else:
+                for spec in chart_specs:
+                    try:
+                        with st.container(border=True):
+                            _render_chart(spec, df)
+                    except Exception as e:
+                        st.warning(f"Could not render chart '{spec.get('title', '')}': {e}")
+
     with log:
         entries = result.get("cleaning_log", [])
         if entries:
@@ -82,15 +153,27 @@ def show_results(result, eval_result):
     with evaluation:
         if eval_result is None:
             st.warning("The trajectory evaluation didn’t finish. Run CleanGraph again to retry.")
-            return
-        col1, col2 = st.columns(2)
-        col1.metric("Strict match", eval_result["strict_match"]["score"], border=True)
-        col2.metric("LLM judge", eval_result["llm_judge"]["score"], border=True)
-        comment = eval_result["llm_judge"].get("comment")
-        if comment:
-            with st.container(border=True):
-                st.markdown("**Judge comment**")
-                st.write(comment)
+        else:
+            col1, col2 = st.columns(2)
+            col1.metric("Strict match", eval_result["strict_match"]["score"], border=True)
+            col2.metric("LLM judge", eval_result["llm_judge"]["score"], border=True)
+            comment = eval_result["llm_judge"].get("comment")
+            if comment:
+                with st.container(border=True):
+                    st.markdown("**Judge comment**")
+                    st.write(comment)
+
+    with raw:
+        st.caption("Full result dict returned by `graph.invoke()`. DataFrames are shown as previews; use the sections below to inspect them.")
+        raw_result = dict(result)
+        # Replace DataFrames with a short repr so the JSON viewer stays compact
+        for key in ("raw_df", "cleaned_df"):
+            if key in raw_result and raw_result[key] is not None:
+                df = raw_result[key]
+                raw_result[key] = f"<DataFrame shape={df.shape} dtypes={dict(df.dtypes.astype(str))}>"
+        st.json(raw_result)
+        st.caption("Full trajectory evaluation result:")
+        st.json(eval_result)
 
 
 uploaded = st.file_uploader("Upload a CSV file", type=["csv"])

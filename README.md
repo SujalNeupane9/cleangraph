@@ -22,13 +22,14 @@ loader → cleaner → analyzer → reporter → quality_check
 
 ## Features
 
-- **LLM-guided cleaning** — Gemini inspects the profile and sample rows, proposes semantic rules (valid ranges, valid categories, null fill strategies), and pandas executes them. The LLM decides *what* to clean; pandas does the *how*.
+- **LLM-guided cleaning** — Gemini inspects the profile and sample rows, proposes semantic rules (valid ranges, value maps, valid categories, null fill strategies), and pandas executes them. The LLM decides *what* to clean; pandas does the *how*.
 - **Deterministic execution** — cleaning rules are applied by pandas, not the LLM, so results are reproducible and testable.
+- **Variant normalization** — `value_map` merges dirty categorical variants (`"male"`, `"M"`, `"MALE"`) into a canonical form (`"Male"`) before validity checks, so variants are normalized rather than nulled.
 - **Safety guards** — rules that would null out more than 50% of a column are skipped; parse failures on judge output fall back to score 0 (triggering a retry) rather than crashing.
 - **Quality loop** — the report is scored by an LLM judge; scores below 7 trigger exactly one retry (controlled by `MAX_RETRIES = 1` in `edges.py`).
 - **Traceability** — every node, LLM call, and tool call is traced via LangSmith, with `tags`, `metadata`, and `thread_id` for filtering.
 - **Agent Evals** — trajectory evaluation with both deterministic strict match and flexible LLM-as-judge.
-- **Streamlit frontend** — upload a CSV, run the pipeline, view insights, cleaned data, cleaning log, and evaluation scores.
+- **Streamlit frontend** — upload a CSV, run the pipeline, view insights, cleaned data, cleaning log, evaluation scores, and the raw result dict.
 
 ## Project Structure
 
@@ -95,7 +96,10 @@ LANGSMITH_TRACING=true
 LANGSMITH_API_KEY=your-langsmith-api-key
 LANGSMITH_AGENT_ID=cleangraph
 LANGSMITH_AGENT_ENVIRONMENT=local
+LANGSMITH_DISABLE_RUN_COMPRESSION=true
 ```
+
+`LANGSMITH_DISABLE_RUN_COMPRESSION=true` works around upload timeouts when tracing to some LangSmith endpoints — disable compression avoids the `write operation timed out` error on large trace payloads. If you don't hit timeout errors, this line is optional.
 
 **Region note**: If your LangSmith account is not in the US region, set `LANGSMITH_ENDPOINT`:
 
@@ -105,6 +109,16 @@ LANGSMITH_AGENT_ENVIRONMENT=local
 | GCP EU | `https://eu.api.smith.langchain.com` |
 | GCP APAC | `https://apac.api.smith.langchain.com` |
 | AWS US | `https://aws.api.smith.langchain.com` |
+
+
+## Quickstart
+
+```bash
+conda create -n cleangraph python=3.10 && conda activate cleangraph
+pip install -r requirements.txt
+# add your GOOGLE_API_KEY and LANGSMITH_API_KEY to .env
+streamlit run app.py
+```
 
 ## Usage
 
@@ -119,6 +133,7 @@ Upload a CSV, click **Run CleanGraph**, and inspect:
 - **Cleaned data** — preview + download button
 - **Cleaning log** — every operation performed
 - **Trajectory evaluation** — strict match + LLM judge scores
+- **Raw result** — the complete result dict (DataFrames summarized) plus the eval result
 
 ### CLI
 
@@ -136,13 +151,14 @@ Edit `src/main.py` to point at your CSV path and thread ID.
    {
      "rules": [
        {"column": "Age", "valid_range": [0, 120], "null_fill": "median", "reason": "..."},
-       {"column": "Gender", "valid_values": ["Male", "Female", "Other"], "null_fill": "mode", "reason": "..."}
+       {"column": "Gender", "value_map": {"male": "Male", "M": "Male"}, "valid_values": ["Male", "Female", "Other"], "null_fill": "mode", "reason": "..."}
      ]
    }
    ```
 3. **Execution** — `cleaning_service.apply_plan` applies each rule deterministically:
    - Coerces currency-formatted strings (`"$1,200"`, `"7820 AED"`) to numeric before range checks
-   - Nulls values outside `valid_range` or outside `valid_values`
+   - Applies `value_map` to normalize dirty variants to canonical form (case-insensitive; `null` in the map means "treat as missing")
+   - Nulls values outside `valid_range` or outside `valid_values` (checked *after* `value_map`)
    - Fills nulls with `median`, `mean`, `mode`, or leaves them (`"none"`)
    - **Skips** any rule that would null more than 50% of a column
 4. **Output** — cleaned data is saved to `data/{stem}_cleaned.csv`; the original file is never modified.
@@ -179,7 +195,7 @@ With `LANGSMITH_TRACING=true`, every run is traced automatically:
 
 ## Known Limitations
 
-- **Aggressive categorical nulling** — when the LLM's `valid_values` list is too narrow, up to 40% of a categorical column can be nulled and refilled with the mode. A 50% guard prevents total destruction, but the plan quality itself is the root cause (a `value_map` normalization field is the planned fix).
+- **Per-run plan quality** — Gemini's proposed ranges and maps can be slightly off for a given dataset (e.g., an `Age` range that nulls 40% of rows). The 50% guard prevents total destruction, and the quality judge flags issues, but the cleaning quality still depends on the LLM's judgment. A bound-sanity warning (when a range nulls >15%) is a planned improvement.
 - **In-memory checkpointer** — `InMemorySaver` loses state when the process restarts. Trajectory extraction requires the process to stay alive between `invoke` and `evaluate_trajectory`. For production, switch to a persistent checkpointer (e.g., SQLite).
 - **Token cost** — each run makes 2–3 Gemini calls (cleaning plan, analysis, quality check, plus the LLM judge for evaluation). The max-1-retry cap bounds the worst case.
 

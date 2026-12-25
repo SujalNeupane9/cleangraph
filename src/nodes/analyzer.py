@@ -22,13 +22,16 @@ def analyzer_node(state: CleanGraphState) -> dict:
         "categorical": _categorical_summary(df),
     }
 
-    analysis = get_analysis(
+    result = get_analysis(
         profile=state["profile"],
         cleaned_summary=cleaned_summary,
         cleaning_log=state["cleaning_log"] or [],
     )
 
-    update = {"analysis": analysis}
+    update = {
+        "analysis": result.get("insights", ""),
+        "charts": result.get("charts", []),
+    }
 
     # If quality_score is already set, we're on a retry pass — increment retry_count.
     if state.get("quality_score") is not None:

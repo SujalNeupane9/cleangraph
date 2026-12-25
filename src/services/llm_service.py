@@ -1,3 +1,4 @@
+# src/services/llm_service.py
 import json
 from langchain_google_genai import ChatGoogleGenerativeAI
 from dotenv import load_dotenv
@@ -58,13 +59,28 @@ Categorical value counts (for low-cardinality columns):
 For each column in the profile, propose cleaning rules based on what the column
 name, dtype, and sample values suggest it should contain.
 
-CRITICAL RULES for valid_values:
-- valid_values must be a SUPERSET of values already present in the column.
+CRITICAL RULES for numeric columns:
+- For numeric columns that look like salaries, ages, counts, or ratings
+  (even if dtype is object because of currency symbols like "$" or "AED"),
+  propose a valid_range with reasonable bounds.
+- Example: Salary might have valid_range [0, 500000]; Age [0, 120];
+  Project Count [0, 100]. Bounds must be wide enough to keep legitimate
+  values but exclude obvious outliers like negative numbers or 999,999,999.
+- If a column is numeric but you cannot determine reasonable bounds,
+  omit valid_range and rely on null_fill.
+
+CRITICAL RULES for categorical columns:
+- Use "value_map" to normalize dirty variants to a canonical form, e.g.
+  {{"male": "Male", "M": "Male", "F": "Female", "UNKNOWN": null}}
+  The value null means "treat this value as missing (will be filled via null_fill)".
+- Use "valid_values" ONLY for the canonical set of legitimate values AFTER
+  applying value_map, e.g. ["Male", "Female", "Other"].
+- valid_values must be a SUPERSET of all values that remain after value_map.
 - Do NOT list only a few values and discard the rest — that destroys data.
-- Only use valid_values to specify the canonical/normalized set (e.g. merge
-  "Yes"/"yes"/"Y" into "Yes"), and include every legitimate distinct value.
 - If you are unsure what the full set of legitimate values is, OMIT valid_values
-  and use only null_fill for missing values.
+  and use only value_map + null_fill.
+- Only include entries in value_map for variants that actually appear in the
+  categorical value counts above.
 
 Return ONLY valid JSON:
 {{
@@ -72,25 +88,28 @@ Return ONLY valid JSON:
     {{
       "column": "<exact column name from profile>",
       "valid_range": [low, high],
+      "value_map": {{"dirty": "canonical", "bad": null}},
       "valid_values": ["a", "b"],
       "null_fill": "median|mean|mode|none",
       "reason": "why this rule"
     }}
   ]
 }}
-Omit valid_range for non-numeric columns and valid_values when the column is not categorical.
+Omit valid_range for non-numeric columns, value_map when the column has no
+variants to normalize, and valid_values when the column is not categorical.
 """
 
     response = llm.invoke(prompt)
     return json.loads(_extract_text(response))
 
 
-def get_analysis(profile: dict, cleaned_summary: dict, cleaning_log: list[str]) -> str:
-    """Ask Gemini to produce key insights from the cleaned dataset."""
+def get_analysis(profile: dict, cleaned_summary: dict, cleaning_log: list[str]) -> dict:
+    """Ask Gemini to produce key insights AND chart specifications."""
     llm = _get_llm()
 
-    prompt = f"""You are a data analyst. Given this cleaned dataset, produce 3-5 concise,
-specific insights. Each insight should reference actual numbers from the data.
+    prompt = f"""You are a data analyst. Given this cleaned dataset, produce:
+1. 3-5 concise insights (plain text, numbered 1-5, citing column names and values)
+2. 2-4 chart specifications that visualize the most important patterns
 
 Original profile:
 {json.dumps(profile, indent=2, default=str)}
@@ -101,8 +120,27 @@ Cleaned data summary (describe() + value counts for categoricals):
 Cleaning actions taken:
 {json.dumps(cleaning_log, indent=2, default=str)}
 
-Return plain text (not JSON), numbered 1-5. Be specific — cite column names and values.
-Do not speculate beyond what the data supports.
+Return ONLY valid JSON:
+{{
+  "insights": "1. ...\\n2. ...",
+  "charts": [
+    {{
+      "title": "short chart title",
+      "type": "histogram|bar|line|box",
+      "column": "exact column name from the cleaned data",
+      "value_column": "optional — for bar charts with aggregation",
+      "aggregation": "count|mean|sum|median",
+      "bins": 30
+    }}
+  ]
+}}
+
+Rules for charts:
+- column must be an exact column name from the cleaned data
+- Use histogram for numeric distributions, bar for categorical counts or
+  category-vs-numeric comparisons, line for time series, box for numeric spread
+- Keep titles short and specific
+- Do not propose charts for columns that are mostly null or constant
 """
     response = llm.invoke(prompt)
-    return _extract_text(response)
+    return json.loads(_extract_text(response))

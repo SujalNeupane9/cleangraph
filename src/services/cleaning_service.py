@@ -1,3 +1,4 @@
+# src/services/cleaning_service.py
 import pandas as pd
 import numpy as np
 
@@ -37,6 +38,35 @@ def apply_plan(df: pd.DataFrame, plan: dict) -> tuple[pd.DataFrame, list[str]]:
             )
             df[col] = df[col].replace({"nan": np.nan, "": np.nan, "None": np.nan})
             df[col] = pd.to_numeric(df[col], errors="coerce")
+
+        # Apply value_map: normalize dirty variants to canonical form.
+        # Works on both object and numeric columns — float values are
+        # stringified with trailing ".0" stripped so "-1.0" matches "-1".
+        # Collapse case-variant keys to avoid double-counting, and compare
+        # against a snapshot of the original values so rewritten values are
+        # not matched again.
+        value_map = rule.get("value_map")
+        if value_map:
+            collapsed = {}
+            for k, v in value_map.items():
+                collapsed[str(k).strip().lower()] = v
+
+            original = (
+                df[col]
+                .astype(str)
+                .str.strip()
+                .str.lower()
+                .str.replace(r"\.0$", "", regex=True)
+            )
+            n_mapped = 0
+            for dirty_lower, canonical in collapsed.items():
+                variant_mask = original == dirty_lower
+                count = int(variant_mask.sum())
+                if count > 0:
+                    df.loc[variant_mask, col] = canonical  # None -> NaN
+                    n_mapped += count
+            if n_mapped:
+                log.append(f"{col}: mapped {n_mapped} variant values via value_map")
 
         # Null out invalid values
         mask = pd.Series(False, index=df.index)
