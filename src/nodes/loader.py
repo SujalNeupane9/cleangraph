@@ -1,6 +1,6 @@
 import pandas as pd
 from pathlib import Path
-from ..graph.state import CleanGraphState
+from src.graph.state import CleanGraphState
 
 def loader_node(state: CleanGraphState) -> dict:
     path = Path(state["file_path"])

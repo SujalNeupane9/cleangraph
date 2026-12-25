@@ -1,5 +1,5 @@
 from langgraph.graph import END
-from .state import CleanGraphState
+from src.graph.state import CleanGraphState
 
 QUALITY_THRESHOLD = 7.0
 MAX_RETRIES = 1

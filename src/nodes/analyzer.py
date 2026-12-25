@@ -1,6 +1,6 @@
 # src/nodes/analyzer.py
-from ..graph.state import CleanGraphState
-from ..services.llm_service import get_analysis, _categorical_summary
+from src.graph.state import CleanGraphState
+from src.services.llm_service import get_analysis, _categorical_summary
 
 
 def _numeric_summary(df, max_cols: int = 20) -> dict:

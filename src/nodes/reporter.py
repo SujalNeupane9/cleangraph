@@ -1,6 +1,6 @@
 # src/nodes/reporter.py
 from pathlib import Path
-from ..graph.state import CleanGraphState
+from src.graph.state import CleanGraphState
 
 
 def reporter_node(state: CleanGraphState) -> dict:

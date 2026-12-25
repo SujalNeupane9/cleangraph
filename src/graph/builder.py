@@ -3,13 +3,13 @@ from pathlib import Path
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-from .state import CleanGraphState
-from .edges import route_after_quality
-from ..nodes.loader import loader_node
-from ..nodes.cleaner import cleaner_node
-from ..nodes.analyzer import analyzer_node
-from ..nodes.reporter import reporter_node
-from ..nodes.quality_check import quality_check_node
+from src.graph.state import CleanGraphState
+from src.graph.edges import route_after_quality
+from src.nodes.loader import loader_node
+from src.nodes.cleaner import cleaner_node
+from src.nodes.analyzer import analyzer_node
+from src.nodes.reporter import reporter_node
+from src.nodes.quality_check import quality_check_node
 
 builder = StateGraph(CleanGraphState)
 builder.add_node("loader", loader_node)

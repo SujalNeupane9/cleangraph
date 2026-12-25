@@ -1,7 +1,7 @@
 # src/nodes/quality_check.py
 import json
-from ..graph.state import CleanGraphState
-from ..services.llm_service import _get_llm, _extract_text
+from src.graph.state import CleanGraphState
+from src.services.llm_service import _get_llm, _extract_text
 
 
 def quality_check_node(state: CleanGraphState) -> dict:
