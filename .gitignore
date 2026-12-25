@@ -5,3 +5,4 @@ data/*
 __pycache__/
 *.py[cod]
 flow/*.png
+trace/trace-*.json

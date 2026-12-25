@@ -42,6 +42,8 @@ cleangraph/
 ├── .gitignore
 ├── data/                           # Uploaded + cleaned CSVs
 ├── flow/                           # Generated graph diagram (cleangraph.png)
+├── trace/
+│   └── sample-trace.json           # Sanitized LangSmith LLM-run export
 └── src/
     ├── main.py                     # CLI entry point
     ├── config.py
@@ -170,6 +172,10 @@ With `LANGSMITH_TRACING=true`, every run is traced automatically:
 - Each Gemini call is a nested LLM run
 - `tags` and `metadata` (`csv_filename`, `session_id`) are attached for filtering
 - View traces in LangSmith under your Agent → Tracing → `local` environment
+
+### Trace Example
+
+`trace/sample-trace.json` is a sanitized export of one LangSmith LLM run. It preserves the trace's structure and model metadata, while replacing prompt/response content and LangSmith identifiers with redaction placeholders. It is an example for inspecting the export format, not a replayable trace.
 
 ## Known Limitations
 

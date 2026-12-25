@@ -1,0 +1,137 @@
+{
+  "trace_id": "REDACTED",
+  "runs": [
+    {
+      "inputs": {
+        "messages": [
+          [
+            {
+              "id": "REDACTED",
+              "kwargs": {
+                "content": "[REDACTED: may contain dataset-derived content]",
+                "type": "human"
+              },
+              "lc": 1,
+              "type": "constructor"
+            }
+          ]
+        ]
+      },
+      "outputs": {
+        "generations": [
+          [
+            {
+              "generation_info": {
+                "finish_reason": "STOP",
+                "model_name": "gemini-3.1-flash-lite",
+                "safety_ratings": []
+              },
+              "message": {
+                "id": "REDACTED",
+                "kwargs": {
+                  "content": [
+                    {
+                      "extras": {
+                        "signature": "REDACTED"
+                      },
+                      "text": "[REDACTED: may contain dataset-derived content]",
+                      "type": "text"
+                    }
+                  ],
+                  "id": "REDACTED",
+                  "invalid_tool_calls": [],
+                  "response_metadata": {
+                    "finish_reason": "STOP",
+                    "model_name": "gemini-3.1-flash-lite",
+                    "model_provider": "google_genai",
+                    "safety_ratings": []
+                  },
+                  "tool_calls": [],
+                  "type": "ai",
+                  "usage_metadata": {
+                    "input_token_details": {
+                      "cache_read": 0
+                    },
+                    "input_tokens": 390,
+                    "output_tokens": 148,
+                    "total_tokens": 538
+                  }
+                },
+                "lc": 1,
+                "type": "constructor"
+              },
+              "text": "[REDACTED: may contain dataset-derived content]",
+              "type": "ChatGeneration"
+            }
+          ]
+        ],
+        "llm_output": {},
+        "run": null,
+        "type": "LLMResult"
+      },
+      "error": null,
+      "metadata": {
+        "LANGSMITH_ENDPOINT": "REDACTED",
+        "LANGSMITH_TRACING": "true",
+        "_type": "chat-google-generative-ai",
+        "frequency_penalty": null,
+        "image_config": null,
+        "include_thoughts": null,
+        "lc_versions": {
+          "langchain": "1.4.10",
+          "langchain-core": "1.7.7",
+          "langchain-google-genai": "4.4.4"
+        },
+        "ls_integration": "langchain_chat_model",
+        "ls_model_name": "gemini-3.1-flash-lite",
+        "ls_model_type": "chat",
+        "ls_provider": "google_genai",
+        "ls_run_depth": 0,
+        "ls_temperature": 0.4,
+        "max_output_tokens": null,
+        "media_resolution": null,
+        "model": "gemini-3.1-flash-lite",
+        "n": 1,
+        "presence_penalty": null,
+        "response_modalities": null,
+        "revision_id": "REDACTED",
+        "safety_settings": null,
+        "stop": null,
+        "temperature": 0.4,
+        "thinking_budget": null,
+        "thinking_config": null,
+        "thinking_level": null,
+        "top_k": null,
+        "top_p": null,
+        "usage_metadata": {
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "input_tokens": 390,
+          "output_tokens": 148,
+          "total_tokens": 538
+        }
+      },
+      "langsmith": {
+        "run_id": "REDACTED",
+        "trace_id": "REDACTED",
+        "parent_run_ids": [],
+        "dotted_order": "REDACTED",
+        "name": "ChatGoogleGenerativeAI",
+        "run_type": "llm",
+        "organization": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        },
+        "workspace": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        },
+        "tracing_project": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        }
+      }
+    }
+  ]
+}
