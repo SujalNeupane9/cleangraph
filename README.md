@@ -313,3 +313,16 @@ With `LANGSMITH_TRACING=true`, every run is traced automatically:
 | Tracing | LangSmith |
 | Evaluation | agentevals, custom golden comparator |
 | Frontend | Streamlit |
+
+
+## Screenshots
+
+![CleanGraph Streamlit interface](assets/pic1.png)
+
+![CleanGraph results and evaluation](assets/pic2.png)
+
+![CleanGraph results and evaluation](assets/pic3.png)
+
+![CleanGraph results and evaluation](assets/pic4.png)
+
+![CleanGraph results and evaluation](assets/pic5.png)
